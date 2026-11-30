@@ -20,7 +20,8 @@
 ;;; * Some functions
 (after! emacs
   (setopt warning-minimum-level :error
-          delete-by-moving-to-trash t)
+          delete-by-moving-to-trash t
+          dictionary-server "dict.org")
   (defun my/switch-buffer-other-window ()
     (interactive)
     (save-excursion
@@ -90,11 +91,12 @@
             "\\*Flycheck errors\\*"
             "\\*Outline .*?\\*"
             "\\*nixos-options-doc\\*"
+            "\\*org names: .*?\\*"
             pdf-outline-mode
             help-mode
             helpful-mode
             compilation-mode))
-  (setopt popper-mode-line '(:eval (propertize " 儚 " 'face 'highlight))))
+  (setopt popper-mode-line '(:eval (propertize " 幻 " 'face 'highlight))))
 
 (map! (:after popper
        :map global-map
@@ -119,6 +121,7 @@
 ;;; * Editing
 (setopt kill-whole-line t)
 (add-hook! '(prog-mode-hook text-mode-hook) #'jinx-mode)
+(add-hook! 'doom-first-buffer-hook (super-save-mode 1))
 
 (map! :map global-map
       "M-/"          #'hippie-expand
@@ -275,8 +278,10 @@
 (set-fontset-font t 'cjk-misc "Noto Sans CJK KR")
 ;;; * LaTeX
 (after! LaTeX
-  (setopt TeX-engine 'xetex
-          reftex-default-bibliography "~/Documents/bib/zotero_refs.bib"))
+  (setopt TeX-engine 'xetex))
+
+(after! reftex
+  (setopt reftex-default-bibliography "~/Documents/bib/zotero_refs.bib"))
 (after! tex
   (when (modulep! :tools pdf)
     (setq +latex-viewers '(pdf-tools)
@@ -292,7 +297,8 @@
   (add-hook! 'LaTeX-mode-hook
              #'laas-mode
              #'org-latex-preview-mode
-             #'cdlatex-mode))
+             #'cdlatex-mode
+             #'citar-capf-setup))
 ;;; ** LaTeX bindings
 (map! :map LaTeX-mode-map
       "M-m" #'math-delimiters-insert)
@@ -355,28 +361,69 @@ When pressed twice, make the sub/superscript roman."
                     "opr" '(tempel "\\operatorname{" r "}" q)
                     "^" #'my/cdlatex-sub-superscript
                     "_" #'my/cdlatex-sub-superscript
-                    "ox" "\\otimes"
-                    "<=" "\\leqslant"
-                    ">=" "\\geqslant"
-                    "iso" "\\cong"
-                    "hom" "\\hom"
-                    "ker" "\\ker"
+                    "ox" "\\otimes "
+                    "mod" "\\bmod "
+                    "equiv" "\\equiv "
+                    "<=" "\\leqslant "
+                    ">=" "\\geqslant "
+                    "iso" "\\cong "
+                    "ker" "\\ker "
                     "ZZ" "\\mathbb{Z}"
                     "CC" "\\mathbb{C}"
                     "RR" "\\mathbb{R}"
-                    "*" "\\ast"
+                    "*" "\\ast "
                     "QQ" "\\mathbb{Q}"))
 
 ;;; * org-mode
 (after! org
-  (plist-put org-latex-preview-appearance-options
-             :page-width 0.8)
+  (after! org-latex-preview
+    (plist-put org-latex-preview-appearance-options :background "Transparent" )
+    (plist-put org-latex-preview-appearance-options :page-width 0.5)
+    
+    (defun my/org-latex-preview-uncenter (ov)
+      (overlay-put ov 'before-string nil))
+    (defun my/org-latex-preview-recenter (ov)
+      (overlay-put ov 'before-string (overlay-get ov 'justify)))
+  
+    
+    (defun my/org-latex-preview-center (ov)
+  "Center the display-math preview OV on the middle of `fill-column'."
+  (save-excursion
+    (goto-char (overlay-start ov))
+    (when-let* ((elem (org-element-context))
+                ((or (eq (org-element-type elem) 'latex-environment)
+                     (string-prefix-p
+                      "\\[" (or (org-element-property :value elem) ""))))
+                (img (overlay-get ov 'display))
+                (prop `(space :align-to (- ,(/ fill-column 2.0) (0.5 . ,img))))
+                (justify (propertize " " 'display prop 'face 'default)))
+      (overlay-put ov 'justify justify)
+      (overlay-put ov 'before-string justify))))
+    
+    (define-minor-mode org-latex-preview-center-mode
+      "Center equations previewed with `org-latex-preview'."
+      :global nil
+      (if org-latex-preview-center-mode
+          (progn
+            (add-hook 'org-latex-preview-overlay-open-functions
+                      #'my/org-latex-preview-uncenter nil :local)
+            (add-hook 'org-latex-preview-overlay-close-functions
+                      #'my/org-latex-preview-recenter nil :local)
+            (add-hook 'org-latex-preview-overlay-update-functions
+                    #'my/org-latex-preview-center nil :local))
+      (remove-hook 'org-latex-preview-overlay-close-functions
+                    #'my/org-latex-preview-recenter)
+      (remove-hook 'org-latex-preview-overlay-update-functions
+                    #'my/org-latex-preview-center)
+      (remove-hook 'org-latex-preview-overlay-open-functions
+                    #'my/org-latex-preview-uncenter))))
   (add-hook 'org-latex-preview-mode-ignored-commands 'next-line)
   (add-hook 'org-latex-preview-mode-ignored-commands 'previous-line)
   (setopt org-latex-preview-numbered t
           org-latex-preview-live t )
-  (custom-set-faces!
+  (custom-set-faces! nil
     '(org-level-1 :inherit outline-1 :height 1.7)
+    `(org-inline-src-block :family ,fixed-font :inherit t)
     '(org-level-2 :inherit outline-2 :height 1.5)
     '(org-level-3 :inherit outline-3 :height 1.3)
     '(org-level-4 :inherit outline-4 :height 1.2)
@@ -420,7 +467,7 @@ When pressed twice, make the sub/superscript roman."
               (("Info node" :keys "n"
                 :file "~/Documents/org/braindump.org"
                 :headline "Braindump"
-                :template "* %?\n:PROPERTIES:\n:ID: %(org-id-new)\n:CREATED: %(org-insert-time-stamp (current-time))\n:END:\n")
+                :template "* %?\n:PROPERTIES:\n:ID: %(org-id-new)\n:CREATED: %U\n:END:\n")
                ("Daily: Today" :keys "t"
                 :file "~/Documents/org/journal.org"
                 :datetree t
@@ -429,30 +476,30 @@ When pressed twice, make the sub/superscript roman."
                ("Daily: Idea" :keys "i"
                 :file "~/Documents/org/journal.org"
                 :datetree t
-                :template "* IDEA %?  \n:PROPERTIES:\n:ID: %(org-id-new)\n:CREATED: %(org-insert-time-stamp (current-time))\n:END:\n")
+                :template "* IDEA %?  \n:PROPERTIES:\n:ID: %(org-id-new)\n:CREATED: %U\n:END:\n")
                ("Daily: Commonplace" :keys "c"
                 :file "~/Documents/org/journal.org"
                 :datetree t
-                :template "* %? :commonplace:")))
+                :template "* Commonplace entry  %t :commonplace:\n:PROPERTIES:\n:CREATED: %U\n:END:\n\n%?")))
              ("Todo" :keys "t"
               :type entry
               :file "~/Documents/org/inbox.org"
-              :template "* TODO %?%i\n:PROPERTIES:\n:ID:  %(org-id-new)\n:END:\n")
+              :template "* TODO %?%i\n")
              ("research" :keys "r"
               :type entry
               :file "~/Documents/org/inbox.org"
-              :template "* RSCH %?\n%i\n:PROPERTIES:\n:ID:  %(org-id-new)\n:END:\n")
+              :template "* RSCH %?\n%i\n")
              ("idea" :keys "i"
               :type entry
               :file "~/Documents/org/inbox.org"
               :template "* IDEA %?\n%i\n%a\n")
-             ("Journal entry" :keys "j"
+             ("Journal" :keys "j"
               :type entry
               :file "~/Documents/org/journal.org"
               :datetree t
-              :template "* %? \n%(funcall 'org-timestamp '(16) 't)"
+              :template "* %? \n%(funcall 'org-timestamp '(16) 't) :personal:"
               :empty-lines 1)
-             ("Email workflow" :keys "m"
+             ("Mail actions" :keys "m"
               :type entry
               :file "~/Documents/org/inbox.org"
               :contexts (:when ,(lambda () (eq major-mode 'notmuch-show-mode)))
@@ -479,7 +526,7 @@ When pressed twice, make the sub/superscript roman."
                           ("\\.?html?\\'" . (executable-find "zen"))
                           ("\\.pdf\\'" . emacs)))
           org-export-with-drawers '(not "noex")
-          org-highlight-latex-and-related '(native latex)
+          org-highlight-latex-and-related '(latex script entities)
           org-structure-template-alist '(("a" . "export ascii")
                                          ("c" . "center")
                                          ("C" . "comment")
@@ -529,7 +576,7 @@ When pressed twice, make the sub/superscript roman."
         :desc "Calendar" "C" #'=calendar))
 
 ;;;  bibtex
-(after! (:or bibtex org latex)
+(after!  bibtex
   (setopt bibtex-autokey-year-length 4
           bibtex-autokey-name-year-separator "-"
           bibtex-autokey-year-title-separator "-"
@@ -537,18 +584,48 @@ When pressed twice, make the sub/superscript roman."
           bibtex-autokey-titlewords 2
           bibtex-autokey-titlewords-stretch 1
           bibtex-autokey-titleword-length 5))
+;;; ** tikz stuff
+(defvar my/tikz-library-dir "~/Documents/org/tikz_diagrams/"
+  "Directory containing .tikz diagram files.")
+
+(defun my/insert-tikz-figure (file)
+  "Insert a LaTeX figure environment for a .tikz file from the library.
+Wraps the diagram in a brace group with a local `\\pgfsetlayers' so the
+TikZiT layer configuration does not leak into other diagrams in the
+document.  In `org-mode' the figure is wrapped in a LaTeX export block."
+  (interactive
+   (list (completing-read
+          "Diagram: "
+          (mapcar #'file-name-nondirectory
+                  (directory-files my/tikz-library-dir nil "\\.tikz\\'"))
+          nil t)))
+  (let* ((base (file-name-sans-extension file))
+         (path (expand-file-name file my/tikz-library-dir))
+         (body (format (concat "\\begin{figure}[h]\n"
+                               "  \\centering\n"
+                               "  {\\pgfsetlayers{background,edgelayer,nodelayer,main}%%\n"
+                               "   \\input{%s}}\n"
+                               "  \\caption{}\n"
+                               "  \\label{fig:%s}\n"
+                               "\\end{figure}\n")
+                       path base)))
+    (if (derived-mode-p 'org-mode)
+        (insert "#+BEGIN_EXPORT latex\n" body "#+END_EXPORT\n")
+      (insert body))
+    (search-backward "\\caption{")
+    (goto-char (match-end 0))))
 
 ;;; ** ox-cv
 (use-package! ox-awesomecv
   :after org
   :defer t)
 
-;;; ** org-present
+;;; ** org-present and org-tree-slide
 (after! org-present
   (setopt org-present-hide-stars-in-headings t
           org-present-text-scale 4.5)
 
-  (add-hook! org-present-mode-hook
+  (add-hook! 'org-present-mode-hook
     (setq-local visual-fill-column-mode 1)
     (setq-local hl-line-mode nil)
     (org-present-hide-cursor)
@@ -556,13 +633,35 @@ When pressed twice, make the sub/superscript roman."
     (setq-local spell-fu-mode nil)
     (hide-mode-line-mode))
 
-  (add-hook! org-present-mode-quit-hook
+  (add-hook! 'org-present-mode-quit-hook
     (setq-local hl-line-mode 1)
     (setq-local visual-fill-column-mode nil)
     (org-present-show-cursor)
     (setq-local spell-fu-mode 1)
     (org-link-preview-clear)
     (hide-mode-line-mode)))
+;; (after! org-tree-slide
+;;   (add-hook! '(org-tree-slide-mode-hook org-tree-slide-before-move-next-hook) (org-latex-preview 'buffer)))
+
+(setopt org-tree-slide-heading-level-1 '(outline-1 :height 1.1 bold)
+        org-tree-slide-heading-level-2 '(outline-2 :height 1.0 bold)
+        org-tree-slide-heading-level-3 '(outline-3 :height 0.9 bold)
+        org-tree-slide-heading-level-4 '(outline-4 :height 0.8 bold)
+        +org-present-text-scale 4)
+
+(use-package! contrib-dslide
+  :after dslide
+  :config
+  (add-hook! 'dslide-start-hook   #'+org-dslide-start-h)
+  (add-hook! 'dslide-present-hook #'+org-dslide-start-h)
+  (add-hook! 'dslide-narrow-hook  #'+org-dslide-hide-blocks-h)
+  (add-hook! 'dslide-narrow-hook  #'+org-dslide-hide-leading-stars-h)
+  (add-hook! 'dslide-narrow-hook  #'+org-dslide-detect-slide-h)
+  (add-hook! 'dslide-stop-hook    #'+org-dslide-stop-h))
+(after! dslide
+  (setopt dslide-margin-title-above 0.1
+          dslide-margin-title-below 0.1
+          dslide-header nil))
 
 ;;; ** org-super-agenda
 (after! org
@@ -576,7 +675,7 @@ When pressed twice, make the sub/superscript roman."
                               :face (:foreground ,(technicolor-get-color 'green) :extend t)
                               :order 2)
                              (:name "Due Today"
-                              :face (:background ,(technicolor-relative-darken 'red 90) :extend t)
+                              :face (:background ,(technicolor-relative-boost 'red 90) :extend t)
                               :deadline today
                               :order 1)
                              (:discard anything)))))
@@ -592,7 +691,7 @@ When pressed twice, make the sub/superscript roman."
                             :todo  ("EVENT" "TODO" "PROG" "WAIT")
                             :order 1
                             :face (:height 0.9
-                                   :foreground ,(technicolor-relative-darken 'foreground 10)))
+                                   :foreground ,(technicolor-relative-boost 'foreground 10)))
                            (:discard (:anything t))))))))
             ("w" "Week agenda"
              ((agenda "" ((org-super-agenda-groups
@@ -620,7 +719,7 @@ When pressed twice, make the sub/superscript roman."
                          `((:discard (:file-path "graveyard"))
                            (:name "Maybe"
                             :todo "MAYBE"
-                            :face (:foreground ,(technicolor-relative-darken 'foreground 70)
+                            :face (:foreground ,(technicolor-relative-boost 'foreground 70)
                                    :height 0.9
                                    :append t)
                             :order 100)
@@ -742,19 +841,22 @@ When pressed twice, make the sub/superscript roman."
       :desc "Make quiver (local)"            "C-c i c l"                 #'open-quiver-local
       :desc "Make quiver (online)"           "C-c i c w"                 #'open-quiver-web
       :desc "Forward LaTeX math"             "M-TAB"                     #'forward-latex-math
-      :desc "Backward LaTeX math"            "M-<iso-lefttab>"           #'backward-latex-math)
+      :desc "Backward LaTeX math"            "M-<iso-lefttab>"           #'backward-latex-math
+      :desc "Insert cross-reference"         "C-c ["                     #'org-crossref-insert-ref
+      :desc "List labeled entities"          "C-c s n"                   #'org-crossref-list-names)
 
 
 ;;; * org-export
 ;;; ** FIX: ox-hugo experimental org
 (after! ox-html
-  (defun fixed?-org-html-format-latex (latex-frag processing-type info)
+  (defadvice! fixed?-org-html-format-latex (latex-frag processing-type info)
     "Format a LaTeX fragment LATEX-FRAG into HTML.
 PROCESSING-TYPE designates the tool used for conversion.  It can
 be `mathjax', `verbatim', `html', nil, t or symbols in
 `org-preview-latex-process-alist', e.g., `dvipng', `dvisvgm' or
 `imagemagick'.  See `org-html-with-latex' for more information.
 INFO is a plist containing export properties."
+    :override #'org-html-format-latex
     (let ((cache-relpath "") (cache-dir ""))
       (unless (or (eq processing-type 'mathjax)
                   (eq processing-type 'html))
@@ -782,9 +884,21 @@ INFO is a plist containing export properties."
                                    (insert latex-frag)
                                    (org-format-latex cache-relpath nil nil cache-dir nil
 		                                     "Creating LaTeX Image..." nil processing-type)
-                                   (buffer-string))))
-  (advice-add #'fixed?-org-html-format-latex
-              :override #'org-html-format-latex))
+                                   (buffer-string)))))
+;;; ** org-latex export class
+(after! ox-latex
+  (add-to-list 'org-latex-classes
+               '("amsart"
+                 "\\documentclass{amsart}"
+                 ("\\section{%s}" . "\\section*{%s}")
+                 ("\\subsection{%s}" . "\\subsection*{%s}")
+                 ("\\subsubsection{%s}" . "\\subsubsection*{%s}")
+                 ("\\paragraph{%s}" . "\\paragraph*{%s}")))
+  (add-to-list 'org-latex-classes
+               '("tamuthesis" "\\documentclass[11pt]{report}" ;;("\\part{%s}" . "\\part*{%s}")
+                 ("\\chapter{%s}" . "\\chapter*{%s}") ("\\section{%s}" . "\\section*{%s}")
+                 ("\\subsection{%s}" . "\\subsection*{%s}")
+                 ("\\subsubsection{%s}" . "\\subsubsection*{%s}"))))
 ;;; * org-transclusion
 (use-package! org-transclusion
   :after org
@@ -800,6 +914,11 @@ INFO is a plist containing export properties."
   :load-path "~/code/org-transclusion-src-heading/"
   :after (org)
   :config)
+
+;;; * org-crossref
+(use-package! org-crossref
+  :after org
+  :load-path "~/code/org-crossref/")
 
 ;;; * expand-region
 (after! expand-region
@@ -966,8 +1085,10 @@ to the post-capture hook."
       :desc "Citar"           "C-c ]"             #'citar-open
       :map org-mode-map
       :desc "Find node"         "C-c n r f"       #'org-node-find
+      
       :map citar-embark-map
       :desc "Prefix/Suffix"           "p"        #'my/citar-embark-update-prefix-suffix
+      :desc "Insert key"              "K"        #'citar-insert-keys
       :desc "Open entry"              "e"        #'citar-open-entry
       :desc "Open files"              "f"        #'citar-open-files
       :desc "Edit"                    "i"        #'citar-insert-edit
@@ -1041,14 +1162,113 @@ If PAGE is non-nil return its size instead of current page."
 
 ;;; ** avy variables
 (after! avy
-  (setopt avy-keys '(?a ?r ?s ?t ?n ?e ?i ?o)
-          avy-timeout-seconds 0.30
+  (require 'cl-lib)
+  (require 'seq)
+
+  (defvar my/avy--hidden-previews nil)
+  (defvar my/avy--hide-depth 0)
+  (defvar my/avy--target nil)
+  (defvar my/avy--restore-timer nil)
+
+  (defun my/avy-without-latex-previews-a (orig-fn &rest args)
+    (my/avy-hide-latex-previews)
+    (unwind-protect
+        (apply orig-fn args)
+      (setq my/avy--target (cons (current-buffer) (point)))
+      (cl-decf my/avy--hide-depth)
+      (when (<= my/avy--hide-depth 0)
+        (setq my/avy--restore-timer
+              (run-with-idle-timer 0 nil #'my/avy--restore-and-recenter)))))
+
+  (defun my/avy--restore-and-recenter ()
+    (my/avy-show-latex-previews)
+    (when my/avy--target
+      (pcase-let ((`(,buf . ,pos) my/avy--target))
+        (when (and (buffer-live-p buf)
+                   (eq buf (current-buffer))
+                   (/= (point) pos))
+          (goto-char pos)))
+      (setq my/avy--target nil)))
+  (defun my/org-latex-preview-overlays (beg end)
+    (seq-filter (lambda (ov)
+                  (eq (overlay-get ov 'org-overlay-type) 'org-latex-overlay))
+                (overlays-in beg end)))
+
+  (defun my/avy--clear-previews (beg end)
+    (org-latex-preview-clear-overlays beg end))
+
+  (defun my/avy--latex-fragment-at-point ()
+  "Return (BEG . END) of the LaTeX fragment at point, or nil."
+  (when (derived-mode-p 'org-mode)
+    (let ((ctx (org-element-context)))
+      (when (memq (org-element-type ctx) '(latex-fragment latex-environment))
+        (cons (org-element-property :begin ctx)
+              (- (org-element-property :end ctx)
+                 (or (org-element-property :post-blank ctx) 0)))))))
+
+(defun my/avy--render-previews (beg end)
+  (let ((frag (and (eq (current-buffer) (window-buffer (selected-window)))
+                   (my/avy--latex-fragment-at-point))))
+    (if (and frag (< beg (cdr frag)) (> end (car frag)))
+        (progn
+          (when (< beg (car frag))
+            (org-latex-preview--preview-region
+             org-latex-preview-process-default beg (car frag)))
+          (when (> end (cdr frag))
+            (org-latex-preview--preview-region
+             org-latex-preview-process-default (cdr frag) end)))
+      (org-latex-preview--preview-region
+       org-latex-preview-process-default beg end))))
+
+
+  (defun my/avy-hide-latex-previews ()
+    (when (timerp my/avy--restore-timer)
+      (cancel-timer my/avy--restore-timer)
+      (setq my/avy--restore-timer nil))
+    (setq my/avy--preview-region nil)
+    (dolist (win (avy-window-list))
+      (with-current-buffer (window-buffer win)
+        (when (derived-mode-p 'org-mode)
+          (let ((beg (max (point-min) (- (window-start win) 2000)))
+                (end (min (point-max) (+ (window-end win t) 2000))))
+            (push (list (current-buffer) beg end) my/avy--preview-region)
+            (my/avy--clear-previews beg end)))))
+    (cl-incf my/avy--hide-depth))
+  
+
+  (defun my/avy-show-latex-previews ()
+    (interactive)
+    (setq my/avy--restore-timer nil
+          my/avy--hide-depth 0)
+    (pcase-dolist (`(,buf ,beg ,end) my/avy--preview-region)
+      (with-demoted-errors "avy preview restore: %S"
+        (when (buffer-live-p buf)
+          (with-current-buffer buf
+            (save-excursion
+              (my/avy--render-previews beg end))))))
+    (setq my/avy--preview-region nil))
+
+
+  (defun my/avy--overlay-holds-point-p (ov)
+    (let ((buf (overlay-buffer ov)))
+      (and buf
+           (eq buf (window-buffer (selected-window)))
+           (<= (overlay-start ov) (point))
+           (< (point) (overlay-end ov)))))
+
+  (with-eval-after-load 'avy
+    (advice-add 'avy-process :around #'my/avy-without-latex-previews-a)
+    (advice-add 'avy--read-candidates :around #'my/avy-without-latex-previews-a))
+
+  (setopt avy-keys '(?r ?s ?t ?n ?e ?i)
+          avy-timeout-seconds 0.15
           avy-all-windows t
           avy-all-windows-alt nil
 
           avy-dispatch-alist '((?m . avy-action-mark)
                                (?. . avy-action-embark)
                                (?x . avy-action-exchange)
+                               (?u . avy-action-dictionary-search)
                                (?, . avy-action-push-mark-no-activate)
                                (?l . avy-action-kill-line)
                                (?Y . avy-action-yank-line)
@@ -1113,11 +1333,33 @@ If PAGE is non-nil return its size instead of current page."
   "S-TAB"                                       #'corfu-previous))
 
 ;;; * vertico
+;;; ** vertico-buffer-frame
+;; (after! vertico
+;;   (vertico-buffer-frame-mode 1))
+(after! vertico-buffer-frame
+  (setopt vertico-buffer-frame-size-method 'golden-ratio
+          vertico-buffer-frame-preview t
+          vertico-buffer-frame-preview-delay 0.1
+          vertico-buffer-frame-preview-width nil
+          vertico-buffer-frame-preview-height nil
+          vertico-buffer-frame-preview-max-file-size 1048576
+          vertico-buffer-frame-preview-remote-files nil
+          vertico-buffer-frame-preview-binary-files nil
+          vertico-buffer-frame-preview-directory-entry-limit 200
+          vertico-buffer-frame-preview-search-buffer-limit 20
+          vertico-buffer-frame-preview-report-errors t
+          vertico-buffer-frame-border-width 1
+          vertico-buffer-frame-golden-ratio-scale 1.0
+          vertico-buffer-frame-warm-up t
+          vertico-buffer-frame-delete-hidden-frames nil)
+  (map! :map vertico-map
+        "C-t" #'vertico-buffer-frame-toggle-preview))
 ;;; ** vertico bindings
 (map! (:after consult-dir
        :map vertico-map
        "C-x C-j"                                       #'consult-dir-jump-file
        "C-x C-d"                                       #'consult-dir))
+
 ;;; * consult
 ;;; ** consult bindings
 (map! :map global-map
@@ -1356,7 +1598,11 @@ If PAGE is non-nil return its size instead of current page."
 
 ;;; * embark
 (after! embark
-  (setopt embark-confirm-act-all nil))
+  (setopt embark-confirm-act-all nil)
+  (add-to-list 'display-buffer-alist
+               '("\\`\\*Embark Collect \\(Live\\|Completions\\)\\*"
+                 nil
+                 (window-parameters (mode-line-format . none)))))
 ;;; ** embark bindings
 (map! :map global-map
       "C-."                                           #'embark-act
@@ -1367,7 +1613,9 @@ If PAGE is non-nil return its size instead of current page."
       :map embark-general-map
       "C-."                 #'embark-cycle
       :map minibuffer-mode-map
-      "C-c C-." #'embark-select)
+      "C-c C-." #'embark-select
+      :map embark-identifier-map
+      "C-o"     #'dictionary-search)
 ;;; * quiver
 (after! (:or org latex)
   (defun open-quiver-local ()
@@ -1501,6 +1749,32 @@ If PAGE is non-nil return its size instead of current page."
     (add-to-list 'mc/cmds-to-run-once cmd)))
 
 ;;; * Programming language configurations
+;;; ** Eglot
+(after! eglot
+  (add-to-list 'eglot-server-programs
+               `((org-mode :language-id "org")  "harper-ls" "--stdio"))
+  (setq-default eglot-workspace-configuration
+              `(:harper-ls
+                (:userDictPath ,(expand-file-name "~/Documents/org/my_dictionary.txt")
+                 :linters (:SpellCheck t
+                           :SpelledNumbers :json-false
+                           :AnA t
+                           :SentenceCapitalization t
+                           :UnclosedQuotes t
+                           :WrongQuotes :json-false
+                           :LongSentences t
+                           :RepeatedWords t
+                           :Spaces t
+                           :Matcher t
+                           :CorrectNumberSuffix t)
+                 :codeActions (:ForceStable :json-false)
+                 :markdown (:IgnoreLinkTitle :json-false)
+                 :diagnosticSeverity "hint"
+                 :isolateEnglish :json-false
+                 :dialect "American"
+                 :maxFileLength 10000000
+                 :ignoredLintsPath ""
+                 :excludePatterns []))))
 
 ;;; ** envrc
 (envrc-global-mode)
@@ -1513,9 +1787,10 @@ If PAGE is non-nil return its size instead of current page."
 ;; (when (modulep! :lang julia +lsp)
 ;;   (setq! eglot-jl-language-server-project "~/.julia/environments/v1.10/"))
 
-(setq! julia-snail-executable (executable-find "julia")
-       julia-snail-extra-args "--threads auto"
-       org-babel-julia-command  (executable-find "julia"))
+(after! julia
+  (setopt julia-snail-executable (executable-find "julia")
+          julia-snail-extra-args "--threads auto"
+          org-babel-julia-command  (executable-find "julia")))
 ;;; ** lldb debugger
 ;; (dap-register-debug-template "Rust::GDB Run Configuration"
 ;;                              (list :type "gdb"
@@ -1526,6 +1801,29 @@ If PAGE is non-nil return its size instead of current page."
 ;;                                    :cwd nil))
 
 ;;; ** `common-lisp' configuration
+(setopt sly-lisp-implementations
+      '((sbcl ("sbcl" "--dynamic-space-size" "8000")
+         :coding-system utf-8-unix))
+      inferior-lisp-program "sbcl --dynamic-space-size 4096")
+;;; *** lsp
+(after! eglot
+  (defvar my/alive-lsp-port 8006)
+
+  (defun my/alive-lsp-ensure-running ()
+    "Start the alive-lsp server unless it's already running."
+    (unless (process-live-p (get-process "alive-lsp"))
+      (start-process "alive-lsp" "*alive-lsp*"
+                     "~/.local/bin/alive-lsp" (number-to-string my/alive-lsp-port))))
+
+  (add-to-list 'eglot-server-programs  
+               `(lisp-mode "127.0.0.1" ,my/alive-lsp-port))
+
+  (add-hook 'lisp-mode-local-vars-hook
+            (lambda ()
+              (my/alive-lsp-ensure-running)
+              (lsp!))))
+
+
 ;;;  *** Petalisp indentation fixes
 (put 'lazy 'common-lisp-indent-function '(1 &rest 1))
 (put 'lazy-reduce 'common-lisp-indent-function '(1 &rest 1))
@@ -1559,10 +1857,23 @@ If PAGE is non-nil return its size instead of current page."
            (modulep! :tools +lsp))
   (setopt eglot-workspace-configuration '((haskell (plugin (stan (globalOn . :json-false)))))))
 
+;;; * Project-specific setup
+(defun fincl-slynk-ensure ()
+  "Start the fincl Slynk server if needed, then connect SLY to it."
+  (let ((root (locate-dominating-file default-directory "fincl.asd")))
+    (when root
+      (let ((default-directory root))
+        (unless (ignore-errors
+                  (delete-process (open-network-stream "slynk-probe" nil "127.0.0.1" 4005)))
+          (start-process "slynk" "*slynk*" "nix" "develop" "-c" "sbcl"
+                         "--load" "tools/start-slynk.lisp"))
+        ;; poll until the port answers, then connect
+        (run-with-timer 3 nil #'sly-connect "127.0.0.1" 4005)))))
+
 ;;; * Eyecandy
 
 ;;; ** Theme
-(setopt doom-theme 'ef-light
+(setopt doom-theme 'ef-elea-light
         modus-themes-mixed-fonts t)
 
 ;;; ** make theme consistent with `qtile'
@@ -1709,14 +2020,26 @@ If PAGE is non-nil return its size instead of current page."
   :config
   (when (EVA-02-p)
     (require 'miasma-utils))
-  (defun technicolor-relative-darken (color alpha)
-    (technicolor-blend 'background color alpha))
-  (defun technicolor-relative-lighten (color alpha)
+  (defun technicolor-relative-boost (color alpha)
+    "Blend technicolor background into COLOR by ALPHA percent.
+
+On dark themes, this has the effect of brightening colors to boost their
+appearance in relation to the background. On light themes it has the same effect,
+accomplishing it by darkening the color."
     (technicolor-blend 'foreground color alpha))
+  (defun technicolor-relative-fade (color alpha)
+    "Blend technicolor foreground into COLOR by ALPHA percent.
+
+On dark themes, this has the effect of darkening colors to fade their
+appearance in relation to the foreground. On light themes it has the same effect,
+accomplishing it by lightening the color."
+    (technicolor-blend 'background color alpha))
   (after! emacs
     (setq prot-theme-mappings
           '((foreground . fg-main)
+            (fg-dim . fg-dim)
             (background . bg-main)
+            (bg-dim . bg-dim)
             (violet . magenta-cooler)
             (green . green-warmer)
             (teal . cyan-cooler)))
@@ -1728,6 +2051,7 @@ If PAGE is non-nil return its size instead of current page."
         'unspecified))
 
     (setopt technicolor-colors '(foreground background
+                                 fg-dim bg-dim
                                  red blue
                                  green magenta
                                  violet teal
@@ -1736,10 +2060,13 @@ If PAGE is non-nil return its size instead of current page."
             technicolor-themes `(,technicolor-doom-themes-data
                                  ("^modus-.*" modus-themes-get-color-value
                                   ,prot-theme-mappings)
-
+                                 ("^foxglove.*" modus-themes-get-color-value
+                                  ,prot-theme-mappings)
                                  ("^ef-.*" my/get-ef-theme-color
                                   ,prot-theme-mappings)
-
+                                 ("^standard-.*" modus-themes-get-color-value
+                                  ,prot-theme-mappings)
+                                 
                                  ("^catppuccin" technicolor--get-catppuccin-color
                                   ((foreground . text)
                                    (background . base)
@@ -1747,13 +2074,13 @@ If PAGE is non-nil return its size instead of current page."
                                    (violet . mauve)
                                    (cyan . sky)))))
 
-    (setq technicolor-org-src-block-faces '(("julia"      (technicolor-relative-darken  'magenta 90))
-                                            ("python"     (technicolor-relative-darken  'teal 85))
-                                            ("go"         (technicolor-relative-darken  'cyan 90))
-                                            ("lisp"       (technicolor-relative-darken  'green 90))
-                                            ("emacs-lisp" (technicolor-relative-darken  'magenta 85))
-                                            ("rust"       (technicolor-relative-darken  'red 80))
-                                            ("sh"         (technicolor-relative-darken  'green 85))))
+    (setq technicolor-org-src-block-faces '(("julia"      (technicolor-relative-fade  'magenta 90))
+                                            ("python"     (technicolor-relative-fade  'teal 85))
+                                            ("go"         (technicolor-relative-fade  'cyan 90))
+                                            ("lisp"       (technicolor-relative-fade  'green 90))
+                                            ("emacs-lisp" (technicolor-relative-fade  'magenta 85))
+                                            ("rust"       (technicolor-relative-fade  'red 80))
+                                            ("sh"         (technicolor-relative-fade  'green 85))))
 
     (defun my/technicolor-update-org-src-block-faces ()
       "Update org-src-block-faces list"
@@ -1771,16 +2098,72 @@ If PAGE is non-nil return its size instead of current page."
       (my/technicolor-update-org-src-block-faces))))
 
 ;;; *** customizing general faces
+
+
+(defface org-math-block
+  `((t :inherit variable-pitch :background ,(technicolor-get-color 'bg-dim)
+     :extend t))
+  "Face for custom math blocks in Org mode.")
+
+(after! technicolor
+  (custom-set-faces! nil
+    `(org-math-block :background ,(technicolor-relative-boost 'background 0.2 ) :extend t)))
+
+(defun my/org-fontify-custom-blocks (limit)
+  "Append custom background to special blocks without hijacking Org's parser."
+  (let ((case-fold-search t)
+        (blocks '("proof"
+                  "theorem"
+                  "remark"
+                  "lemma"
+                  "definition"
+                  "corollary"
+                  "proposition"
+                  "center")))
+    (while (re-search-forward 
+            (concat "^[ \t]*#\\+begin_\\(" (mapconcat #'identity blocks "\\|") "\\)\\>.*$") 
+            limit t)
+      (let ((beg (line-beginning-position 2))
+            (block-name (match-string-no-properties 1)))
+        (when (re-search-forward 
+               (concat "^[ \t]*#\\+end_" block-name "\\>.*$") 
+               nil t) ;; nil limit ensures it finds the end of large blocks
+          (let ((end (line-beginning-position)))
+            ;; Safely append the face without overwriting LaTeX
+            (font-lock-append-text-property beg end 'font-lock-face 'org-math-block)
+            ;; Reset point to just inside the block so Emacs parses the LaTeX natively
+            (goto-char beg)))))
+    ;; Return nil so the font-lock engine does not skip the block
+    nil))
+
+
+(after! org
+  (defface org-math-block
+  `((t :inherit variable-pitch
+     :background ,(technicolor-get-color 'bg-dim) 
+     :extend t))
+  "Face used for custom math and theorem blocks in Org mode.")
+  (font-lock-add-keywords 'org-mode '((my/org-fontify-custom-blocks)) 'append)
+  (after! org-latex-preview 
+    (plist-put org-latex-preview-appearance-options
+               :background "Transparent")))
+
 (custom-theme-set-faces! nil
   `(region :background ,(technicolor-blend 'teal 'background 35))
   `(org-drawer :family ,fixed-font)
-  `(org-meta-line :inherit t :family ,fixed-font)
+  `(org-meta-line :inherit t :family ,fixed-font
+    :background ,(technicolor-get-color 'bg-dim))
   `(org-date :inherit t :family ,fixed-font)
   `(org-property-value :inherit t :family ,fixed-font)
   `(org-column-title :inherit t :family ,fixed-font)
   `(org-table :inherit t :family ,fixed-font)
-  `(org-block :inherit t :family ,fixed-font)
-  `(org-block-begin-line :inherit t :family ,fixed-font)
+  `(org-block :inherit t :family ,fixed-font
+    :background ,(technicolor-get-color 'bg-dim) :extend t)
+  `(org-block-begin-line :underline ,(technicolor-get-color 'fg-dim)
+    :background ,(technicolor-get-color 'bg-dim) :extend t)
+  `(org-block-end-line :overline ,(technicolor-get-color 'fg-dim) :extend t
+    :background ,(technicolor-get-color 'bg-dim) :extend t)
+  
   `(font-lock-keyword-face :slant italic)
   `(notmuch-search-unread-face :inherit t :weight ultra-bold)
   `(font-latex-math-face :slant normal
@@ -1799,7 +2182,7 @@ If PAGE is non-nil return its size instead of current page."
 ;;; *** org-modern face customization
 (after! technicolor
   (setopt org-modern-block-fringe nil)
-  (defface org-modern-idea `((t :inherit org-modern-todo :foreground ,(technicolor-relative-lighten 'cyan 10 )))
+  (defface org-modern-idea `((t :inherit org-modern-todo :foreground ,(technicolor-relative-fade 'cyan 10 )))
     "Face for org modern IDEA tag")
   (defface org-modern-draft `((t :inherit org-modern-todo :foreground ,(technicolor-lighten 'cyan 10)))
     "Face for org modern IDEA tag")
@@ -1807,13 +2190,18 @@ If PAGE is non-nil return its size instead of current page."
     "Face for org modern IDEA tag")
   (defface org-modern-wait `((t :inherit org-modern-todo :background ,(technicolor-get-color 'red)))
     "Face for org modern WAIT tag")
-  (defface org-modern-prog `((t :inherit org-modern-todo :foreground ,(technicolor-relative-lighten  'green 50)))
+  (defface org-modern-prog `((t :inherit org-modern-todo :foreground ,(technicolor-relative-fade  'green 50)))
     "Face for org modern PROG tag")
-  (defface org-modern-maybe `((t :inherit org-modern-todo :foreground ,(technicolor-relative-darken 'green 60)))
+  (defface org-modern-maybe `((t :inherit org-modern-todo :foreground ,(technicolor-relative-boost 'green 60)))
     "Face for org modern MAYBE tag"))
 
 (after! technicolor
   (custom-theme-set-faces! nil
+    `(org-latex-and-related :family ,fixed-font
+      :weight semi-bold
+      :height 0.78
+      :foreground ,(technicolor-relative-boost 'violet 20)
+      :background  ,(technicolor-blend 'blue 'background 5))
     `(org-super-agenda-header   :foreground ,(technicolor-get-color 'blue)
       :background unspecified :box nil :height 1.0)
     `(org-agenda-date   :foreground ,(technicolor-get-color 'foreground)
@@ -1990,11 +2378,38 @@ MYTAG"
 (after! notmuch
   (require 'setup-email))
 ;;; * LLM
+(after! gptel
+  (defadvice! fixed/gptel--openai-oauth-authorization-url (redirect-uri verifier state)
+    
+    "Return an OpenAI authorization URL for REDIRECT-URI.
+
+VERIFIER is used to derive the PKCE code challenge.  STATE is
+included in the authorization request and checked in the callback."
+    :override #'gptel--openai-oauth-authorization-url
+    (concat
+     gptel--openai-oauth-url "/oauth/authorize?"
+     (url-build-query-string
+      `(("response_type" "code")
+        ("client_id" ,gptel--openai-oauth-client-id)
+        ("redirect_uri"   ,redirect-uri)
+        ("scope" "openid profile email offline_access")
+        ("code_challenge" ,(gptel-oauth--generate-code-challenge verifier))
+        ("code_challenge_method" "S256")
+        ("id_token_add_organizations" "true")
+        ("prompt" "login")
+        ("codex_cli_simplified_flow" "true")
+        ("state" ,state)
+        ("originator" "gptel")))))
+  
+  (setopt gptel-model 'gpt-5.4-mini
+          gptel-backend (gptel-make-openai-oauth "OpenAI-sub")))
+
 (after! agent-shell
   (setopt agent-shell-google-authentication
           (agent-shell-google-make-authentication :login t)
           agent-shell-anthropic-authentication
-          (agent-shell-anthropic-make-authentication :login t)))
+          (agent-shell-anthropic-make-authentication :login t)
+          agent-shell-header-style nil))
 
 
 ;;; * overleaf
@@ -2021,6 +2436,26 @@ Returns a list of the form '(\"overleaf.com\" \"COOKIE_VALUE\" nil)."
           (overleaf-read-cookies-from-firefox :firefox-folder "~/.zen" :profile "default")))
 
 
+;;; * emacs-everywhere
+(after! emacs-everywhere
+  (defun my/emacs-everywhere--app-info-niri ()
+    "Return info on the focused window under niri."
+    (let* ((json (emacs-everywhere--call "niri" "msg" "--json" "focused-window"))
+           (w (json-parse-string json :object-type 'alist
+                                 :null-object nil :false-object nil)))
+      (make-emacs-everywhere-app
+       :id (number-to-string (or (alist-get 'id w) 0))
+       :class (or (alist-get 'app_id w) "unknown")
+       :title (or (alist-get 'title w) "")
+       :geometry '(0 0 0 0))))
+
+  (setq emacs-everywhere-system-configs
+        '(((wayland . niri)
+           :paste-command ("wtype" "-M" "ctrl" "v" "-m" "ctrl")
+           :copy-command ("sh" "-c" "wl-copy < %f")
+           :focus-command ("niri" "msg" "action" "focus-window" "--id" "%w")
+           :info-function my/emacs-everywhere--app-in fo-niri)))
+  (setq emacs-everywhere--system-configured nil))
 ;;; * Benchmark init
 ;; (when init-file-debug
 ;;   (use-package! benchmark-init

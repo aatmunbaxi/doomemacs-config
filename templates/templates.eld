@@ -116,6 +116,8 @@ text-mode
 (box "┌─" (make-string (length str) ?─) "─┐" n
      "│ " (s str)                       " │" n
      "└─" (make-string (length str) ?─) "─┘" n)
+latex-mode org-mode
+(cite "\\cite[" p "]{" (citar-insert-keys (citar-select-refs)) "} " q)
 
 latex-mode org-mode :when (texmathp)
 (lrs "\\prescript{" (p "\\mathcal{P}") "}{"
@@ -163,8 +165,28 @@ latex-mode org-mode :when (texmathp)
 (FR "\\operatorname{FR}^{" p "," p "}_{" p "}" q)
 (frac "\\frac{" (r "numerator" num) "}{" (q "denominator" denom) "} " )
 (psup "\\prescript{" p "}{" p "}{" q "}")
-
+(to "\\to")
+(ket "\\ket{" (p "\\psi") "}")
+(bra "\\bra{" (p "\\psi") "}")
+(braket "\\braket{" p "}")
+(Ex "\\mathbb{E}")
+(xto "\\xrightarrow{" p "}" q)
+(diagalg "\\Delta(\\mathcal{" p "}^{\\bullet})" q)
 org-mode :when (save-excursion (backward-sexp) (bolp))
+(name "#+name: "
+      (let* ((candidates '(("None" . "")
+                           ("Theorem"  . "thm:")
+                           ("Lemma" . "lem:")
+                           ("Proposition"        . "prop:")
+                           ("Remark" . "rem:")
+                           ("Definition" . "def:")
+                           ("Proof" . "proof:")
+                           ("Example" . "ex:")
+                           ("Corollary" . "cor:")
+                           ("Equation" . "eq:")))
+             (user-choice (completing-read "Prefix: " candidates nil t)))
+        (cdr (assoc user-choice candidates))))
+(latexop "#+attr_latex: :options " q)
 (transhead "#+transclude: [[" (p "file") "]] :src " (p "lang") " :heading \"" (r "heading") "\"" q
            :post (org-transclusion-add))
 (newcell "#+ipynb-newcell")

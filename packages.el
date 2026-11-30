@@ -1,5 +1,6 @@
 ;; -*- no-byte-compile: t; lexical-binding: t; -*-
 ;;; $ Org related packages
+(unpin! org)
 (package! org :recipe
   (:host nil :repo "https://git.tecosaur.net/mirrors/org-mode.git" :remote "mirror" :fork
    (:host nil :repo "https://git.tecosaur.net/tec/org-mode.git" :branch "dev" :remote "tecosaur")
@@ -23,8 +24,9 @@
         (format "(defun org-git-version () \"The truncate git commit hash of Org mode.\" %S)\n" git-version)
         "(provide 'org-version)\n"))))
   :pin nil)
-
-(unpin! org)
+(package! org-timegrid)
+(package! tmr)
+(package! dslide)
 (unpin! org-msg)
 (package! repeat-help :recipe (:host github :repo "karthink/repeat-help"))
 (package! org-super-agenda)
@@ -39,14 +41,15 @@
 (package! org-protocol-capture-html)
 (package! doct)
 (package! smudge)
+(package! vertico-buffer-frame :recipe (:host github :repo "kn66/vertico-buffer-frame"))
 (package! org-pdftools)
 (package! pdftotxt.el
   :recipe (:host github :repo "tecosaur/pdftotext.el"))
 (package! org-ql)
-
 (package! org-cv
   :recipe (:host gitlab
            :repo "Titan-C/org-cv"))
+(package! emacsql)
 (package! doct)
 (package! org-pomodoro)
 (package! doric-themes :recipe
@@ -74,6 +77,7 @@
 
 (package! envrc)
 ;;; $ Theming and Appearance
+(package! foxglove-themes :recipe (:host gitlab :repo "vegasharmon/foxglove-themes"))
 (package! fontaine)
 (package! mood-line)
 (package! modus-themes)
@@ -155,7 +159,7 @@
 (package! repeat-help)
 (package! popterm :recipe (:host github :repo "CsBigDataHub/popterm.el"))
 (package! overleaf :recipe (:host github :repo "vale981/overleaf.el"))
-
+(unpin! gptel)
 ;;; $ Disable packages
 
 (disable-packages! avy-migemo

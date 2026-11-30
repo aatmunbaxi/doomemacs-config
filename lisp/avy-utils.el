@@ -1,6 +1,7 @@
 ;; -*- lexical-binding: t; -*-
 
 (require 'avy)
+(require 'thingatpt)
 ;;;###autoload
 (defun my/avy-isearch (&optional arg)
   "Goto isearch candidate in this window with hints."
@@ -61,6 +62,8 @@
    (cdr
     (ring-ref avy-ring 0)))
   t)
+
+
 ;;;###autoload
 (defun avy-action-kill-whole-line (pt)
   (save-excursion
@@ -80,6 +83,12 @@
 (defun avy-action-teleport-whole-line (pt)
   (avy-action-kill-whole-line pt)
   (save-excursion (yank)) t)
+
+;;;###autoload
+(defun avy-action-dictionary-search (pt)
+  (save-excursion
+    (goto-char pt)
+    (dictionary-search (word-at-point))))
 
 ;;;###autoload
 (defun avy-action-mark-to-char (pt)

@@ -13,7 +13,7 @@
 ;;
 ;;       Alternatively, press 'gd' (or 'C-c c d') on a module to browse its
 ;;       directory (for easy access to its source code).
-(setq! use-package-compute-statistics t)
+;; (setq! use-package-compute-statistics t)
 
 
 (doom! :input
@@ -39,8 +39,8 @@
        hl-todo                         
        ;; indent-guides                   
        ;; ligatures                       
-       ;;  minimap                        
-       ;; modeline                           
+        minimap                        
+       (modeline +light)                           
        nav-flash                       
        ;; neotree                         
        ophints                         
@@ -54,25 +54,7 @@
        ;; workspaces                      
        zen                                
        (smooth-scroll +interpolate)
-       ;;  deft                    
-       doom                        
-       doom-dashboard              
-       ;; doom-quit                
-       ;; (emoji +unicode)            
-       ;; fill-column              
-       hl-todo                     
-       ;;  indent-guides           
-       ;; ligatures                
-       ;;  minimap                 
-       ;; (modeline +light)        
-       ;; nav-flash                   
-       ;;  neotree                 
-       ophints                     
-       ;; (popup +all)             
-       ;; tabs                     
-       ;; treemacs                 
-       ;; unicode                     
-       ;; vc-gutter
+
                                        
        ;;  VI-tilde-fringe         
        (window-select +switch-window)               
@@ -103,14 +85,10 @@
        ;;  vc                             
 
        :term
-       ;; eshell                          
        ;; shell                           
        ;; term                            
        ;; vterm                           
        eshell                         
-       ;; shell                          
-       ;; term                           
-       ;; vterm                          
 
        :checkers
        (syntax +childframe)               
@@ -128,7 +106,7 @@
        (eval +overlay)                    
        ;; gist                            
        lookup                             
-       (lsp +eglot)
+       (lsp +eglot +booster)
        (debugger +lsp)                     
        ;; direnv
        ;; docker
@@ -136,7 +114,6 @@
        ;; ein                      
        ;; gist                     
        lookup                       
-       lsp
        biblio
        magit                              
        direnv
@@ -177,20 +154,19 @@
        ;; json                               
        ;; (java +meghanada)               
        ;; javascript                      
-       (julia +snail +lsp)                 
+       julia                  
        ;; kotlin                           
        (latex +cdlatex)                    
        ;; lean
        ;; factor
-       ;; ledger                          
+       ;; (beancount +lsp)
        ;; lua                             
        markdown                           
        ;; nim                             
        (nix +lsp)                         
        ;; ocaml                           
-       (org +pandoc  +present +noter)            
        ;; php                             
-       ;; plantuml                        
+       plantuml                        
        ;; purescript                      
        (python +poetry)  
        ;; qt                              
@@ -209,7 +185,7 @@
        ;; nim                      
        (nix +lsp +tree-sitter)                      
        ;; ocaml                    
-       (org +hugo +crypt)                         
+       (org  +lsp +hugo +crypt +present +pretty)                         
        ;; php                      
        ;; plantuml                 
        ;; purescript               
@@ -233,7 +209,7 @@
 
        :email
        ;; (mu4e +gmail +mbsync +org)
-       (notmuch +org +afew)
+       (notmuch +org )
        ;; (wanderlust +gmail)
 
        :app
@@ -247,8 +223,8 @@
        (default +bindings +smartparens))
 
 
-(add-to-list 'load-path "~/.config/emacs/.local/straight/repos/benchmark-init-el/")
+;; (add-to-list 'load-path "~/.config/emacs/.local/straight/repos/benchmark-init-el/")
 
-(when init-file-debug
-  (require 'benchmark-init)
-  (add-hook 'doom-first-input-hook #'benchmark-init/deactivate))
+;; (when init-file-debug
+;;   (require 'benchmark-init)
+;;   (add-hook 'doom-first-input-hook #'benchmark-init/deactivate))
